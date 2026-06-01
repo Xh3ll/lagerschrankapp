@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lagerschrankapp</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:           #0d1521;
+      --bg-header:    #0f1d33;
+      --bg-sidebar:   #111e30;
+      --bg-card:      #152030;
+      --bg-cell:      #1a2c40;
+      --accent:       #4d7fd4;
+      --accent-hover: #3a6bbf;
+      --text:         #dce8f5;
+      --text-dim:     #7a94b8;
+      --border:       #253550;
+      --tab-bg:       #1a2a44;
+      --tab-hover:    #223460;
+      --tab-active:   #2a4a96;
+      --ok:           #22a048;
+      --bad:          #d2323c;
+      --warn:         #c8a415;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border);
+      padding: 0 16px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: .03em;
+    }
+
+    header .version {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    /* ── Update banner ── */
+    #update-banner {
+      display: none;
+      background: #1a3a1a;
+      border-bottom: 1px solid #2a6a2a;
+      padding: 6px 16px;
+      font-size: 12px;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    #update-banner.visible { display: flex; }
+    #update-banner button {
+      background: var(--ok);
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 3px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    #update-banner button:hover { filter: brightness(1.15); }
+
+    /* ── Tab bar ── */
+    #cabinet-tab-bar {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 10px 0;
+      flex-shrink: 0;
+    }
+
+    .cab-tab-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding-bottom: 6px;
+    }
+
+    .cab-tab-row--groups {
+      border-top: 1px solid var(--border);
+      padding-top: 6px;
+    }
+
+    .cabinet-tab {
+      background: var(--tab-bg);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 5px 5px 0 0;
+      color: var(--text-dim);
+      padding: 4px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background .15s, color .15s;
+    }
+    .cabinet-tab:hover  { background: var(--tab-hover); color: var(--text); }
+    .cabinet-tab.active { background: var(--tab-active); color: #fff; border-color: var(--accent); }
+    .cabinet-tab-grouped { font-size: 11px; opacity: .85; }
+    .cabinet-group-tab  { font-weight: 600; border-style: dashed; }
+
+    .cabinet-tab-add {
+      background: transparent;
+      border: 1px dashed var(--border);
+      border-radius: 5px 5px 0 0;
+      color: var(--text-dim);
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .cabinet-tab-add:hover { color: var(--text); border-color: var(--accent); }
+
+    /* ── Layout ── */
+    .app-body {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .sidebar-section {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 8px;
+    }
+
+    /* ── Label input ── */
+    #cabinet-label-input {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      padding: 5px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+    #cabinet-label-input:focus { border-color: var(--accent); }
+    #cabinet-label-input::placeholder { color: var(--text-dim); }
+
+    /* ── Palette ── */
+    #cabinet-palette {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 32px;
+    }
+
+    .palette-empty-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-style: italic;
+      padding: 4px 0;
+    }
+
+    .palette-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 5px 8px;
+      cursor: grab;
+      font-size: 12px;
+      transition: border-color .15s;
+    }
+    .palette-item:hover { border-color: var(--accent); }
+    .palette-item.dragging { opacity: .4; cursor: grabbing; }
+
+    .palette-swatch {
+      width: 12px; height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    .palette-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .palette-size { font-size: 10px; color: var(--text-dim); white-space: nowrap; }
+
+    .palette-rotate, .palette-del {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      padding: 0 2px;
+      line-height: 1;
+      color: var(--text-dim);
+      flex-shrink: 0;
+    }
+    .palette-rotate:hover { color: var(--accent); }
+    .palette-rotate.active { color: var(--accent); }
+    .palette-del:hover { color: var(--bad); }
+
+    /* ── Add type button ── */
+    #add-custom-type-btn {
+      width: 100%;
+      background: transparent;
+      border: 1px dashed var(--border);
+      border-radius: 4px;
+      color: var(--text-dim);
+      padding: 5px;
+      font-size: 12px;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    #add-custom-type-btn:hover { color: var(--text); border-color: var(--accent); }
+
+    /* ── Zoom ── */
+    .zoom-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .zoom-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      width: 28px; height: 28px;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .zoom-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .zoom-btn:disabled { opacity: .3; cursor: default; }
+    #cabinet-zoom-val {
+      font-size: 12px;
+      color: var(--text-dim);
+      min-width: 38px;
+      text-align: center;
+    }
+
+    /* ── Capacity ── */
+    #cabinet-capacity { font-size: 12px; }
+    .cap-info { display: flex; align-items: baseline; gap: 6px; margin-bottom: 5px; flex-wrap: wrap; }
+    .cap-label { font-weight: 600; font-size: 11px; }
+    .cap-numbers { color: var(--text-dim); font-size: 11px; flex: 1; }
+    .cap-pct { font-weight: 700; font-size: 12px; }
+    .cap-bar { height: 5px; background: var(--bg-cell); border-radius: 3px; overflow: hidden; }
+    .cap-bar-fill { height: 100%; background: var(--ok); border-radius: 3px; transition: width .3s; }
+    .cap-bar-fill.cap-warn { background: var(--warn); }
+    .cap-bar-fill.cap-full { background: var(--bad); }
+    .cap-info-small .cap-numbers { font-size: 10px; }
+
+    /* ── Trash zone ── */
+    #cabinet-trash-zone {
+      display: none;
+      margin: 8px 0 0;
+      padding: 10px;
+      border: 2px dashed var(--border);
+      border-radius: 6px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-dim);
+      transition: border-color .15s, background .15s;
+    }
+    #cabinet-trash-zone.drag-active { display: block; }
+    #cabinet-trash-zone.drag-over   { border-color: var(--bad); background: rgba(210,50,60,.12); color: var(--bad); }
+
+    /* ── Main content ── */
+    .main-content {
+      flex: 1;
+      overflow: auto;
+      padding: 16px;
+    }
+
+    /* ── Grid ── */
+    .cab-scroll {
+      overflow-y: auto;
+      overflow-x: auto;
+    }
+
+    .cab-grid {
+      display: grid;
+      position: relative;
+    }
+
+    .cab-cell {
+      width: var(--cell-sz);
+      height: var(--cell-sz);
+      background: var(--bg-cell);
+      border: 1px solid #1f3148;
+      border-radius: 2px;
+      transition: background .1s;
+    }
+    .cab-cell.drop-ok  { background: rgba(34,160,72,.35);  border-color: var(--ok); }
+    .cab-cell.drop-bad { background: rgba(210,50,60,.35); border-color: var(--bad); }
+
+    .cab-item {
+      position: absolute;
+      border-radius: 3px;
+      cursor: grab;
+      box-shadow: 0 2px 6px rgba(0,0,0,.4);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 4px;
+      transition: opacity .1s;
+    }
+    .cab-item:hover  { box-shadow: 0 3px 10px rgba(0,0,0,.55); filter: brightness(1.1); }
+    .cab-item.dragging { opacity: .25; cursor: grabbing; }
+
+    .cab-label {
+      font-size: var(--cell-font);
+      font-weight: 600;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0,0,0,.5);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+      line-height: 1.2;
+    }
+    .cab-type {
+      font-size: calc(var(--cell-font) - 1px);
+      color: rgba(255,255,255,.65);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+      line-height: 1.1;
+    }
+
+    /* ── Group view ── */
+    #cab-group-view {
+      display: none;
+      flex-direction: row;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .cab-group-col { display: flex; flex-direction: column; gap: 6px; }
+    .cab-group-col-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dim);
+      padding: 0 2px;
+    }
+    .cab-group-cap { font-size: 11px; }
+    .cab-group-empty {
+      color: var(--text-dim);
+      font-size: 13px;
+      padding: 20px;
+      line-height: 1.6;
+    }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 20000;
+      background: rgba(0,0,0,.6);
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(2px);
+    }
+    .modal-overlay.hidden { display: none; }
+    .modal-box {
+      background: #1a2c40;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 22px 20px 18px;
+      min-width: 320px; max-width: 460px;
+      box-shadow: 0 16px 48px rgba(0,0,0,.6);
+    }
+    .modal-title {
+      font-size: 13px; color: var(--text);
+      margin-bottom: 14px; line-height: 1.5;
+    }
+    .modal-input {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px; color: var(--text);
+      padding: 7px 10px; font-size: 13px;
+      outline: none; margin-bottom: 14px;
+    }
+    .modal-input:focus { border-color: var(--accent); }
+    .modal-btns { display: flex; justify-content: flex-end; gap: 8px; }
+    .modal-btn {
+      border: 1px solid var(--border); border-radius: 4px;
+      padding: 6px 16px; font-size: 13px; cursor: pointer;
+      background: var(--bg-card); color: var(--text);
+    }
+    .modal-btn:hover:not(:disabled) { border-color: var(--accent); }
+    .modal-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .modal-btn.primary:hover { background: var(--accent-hover); }
+    .modal-btn.danger  { background: var(--bad);    color: #fff; border-color: var(--bad); }
+    .modal-btn.danger:hover  { filter: brightness(1.15); }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1a2c40; border: 1px solid var(--border); border-radius: 6px;
+      padding: 9px 18px; font-size: 13px; color: var(--text);
+      box-shadow: 0 4px 16px rgba(0,0,0,.4);
+      opacity: 0; transition: opacity .2s;
+      pointer-events: none; z-index: 19000;
+    }
+    #toast.visible { opacity: 1; }
+
+    /* ── Context menu ── */
+    .cab-context-menu {
+      position: fixed;
+      z-index: 10000;
+      background: #1a2c40;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 0;
+      min-width: 180px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    }
+    .cab-context-item {
+      padding: 7px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .cab-context-item:hover { background: var(--tab-hover); }
+    .cab-context-sep { height: 1px; background: var(--border); margin: 4px 0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Lagerschrankapp</h1>
+  <span class="version" id="app-version"></span>
+</header>
+
+<!-- Modal -->
+<div id="modal-overlay" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-title"></div>
+    <input class="modal-input" id="modal-input" type="text" autocomplete="off" spellcheck="false">
+    <div class="modal-btns">
+      <button class="modal-btn" id="modal-cancel">Abbrechen</button>
+      <button class="modal-btn primary" id="modal-ok">OK</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<div id="update-banner">
+  <span id="update-text">Update verfügbar</span>
+  <button id="update-btn">Herunterladen</button>
+</div>
+
+<div id="cabinet-tab-bar"></div>
+
+<div class="app-body">
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Label (optional)</div>
+      <input id="cabinet-label-input" type="text" placeholder="Label für nächstes Item…">
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Item-Typen</div>
+      <div id="cabinet-palette"></div>
+      <button id="add-custom-type-btn">+ Typ</button>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Zoom</div>
+      <div class="zoom-row">
+        <button class="zoom-btn" data-dir="-">−</button>
+        <span id="cabinet-zoom-val">100%</span>
+        <button class="zoom-btn" data-dir="+">+</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Belegung</div>
+      <div id="cabinet-capacity"></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div id="cabinet-trash-zone">🗑 Hier ablegen zum Löschen</div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="cab-scroll">
+      <div id="cabinet-grid"></div>
+    </div>
+    <div id="cab-group-view"></div>
+  </main>
+</div>
+
+<script src="cabinet.js"></script>
+<script>
+  // ── Modal system ──────────────────────────────────────────────────────────
+  let _modalResolve = null;
+
+  function _modalClose(value) {
+    document.getElementById('modal-overlay').classList.add('hidden');
+    if (_modalResolve) { _modalResolve(value); _modalResolve = null; }
+  }
+
+  document.getElementById('modal-ok').addEventListener('click', () => {
+    const inp = document.getElementById('modal-input');
+    _modalClose(inp.style.display === 'none' ? true : inp.value);
+  });
+  document.getElementById('modal-cancel').addEventListener('click', () => {
+    const inp = document.getElementById('modal-input');
+    _modalClose(inp.style.display === 'none' ? false : null);
+  });
+  document.addEventListener('keydown', (e) => {
+    const ov = document.getElementById('modal-overlay');
+    if (ov.classList.contains('hidden')) return;
+    if (e.key === 'Enter')  { e.preventDefault(); document.getElementById('modal-ok').click(); }
+    if (e.key === 'Escape') { e.preventDefault(); document.getElementById('modal-cancel').click(); }
+  });
+
+  window.showPrompt = (title, defaultVal = '') => new Promise((resolve) => {
+    _modalResolve = resolve;
+    document.getElementById('modal-title').textContent = title;
+    const inp = document.getElementById('modal-input');
+    inp.style.display = '';
+    inp.value = defaultVal;
+    const ok = document.getElementById('modal-ok');
+    ok.textContent = 'OK';
+    ok.className = 'modal-btn primary';
+    document.getElementById('modal-cancel').style.display = '';
+    document.getElementById('modal-overlay').classList.remove('hidden');
+    setTimeout(() => { inp.focus(); inp.select(); }, 10);
+  });
+
+  window.showConfirm = (title, danger = false) => new Promise((resolve) => {
+    _modalResolve = resolve;
+    document.getElementById('modal-title').textContent = title;
+    const inp = document.getElementById('modal-input');
+    inp.style.display = 'none';
+    const ok = document.getElementById('modal-ok');
+    ok.textContent = 'OK';
+    ok.className = 'modal-btn ' + (danger ? 'danger' : 'primary');
+    document.getElementById('modal-cancel').style.display = '';
+    document.getElementById('modal-overlay').classList.remove('hidden');
+    setTimeout(() => ok.focus(), 10);
+  });
+
+  window.showAlert = (msg) => {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('visible');
+    setTimeout(() => t.classList.remove('visible'), 2500);
+  };
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', async () => {
+    await window.initCabinet();
+
+    if (window.electronAPI) {
+      const v = await window.electronAPI.getVersion().catch(() => '');
+      if (v) document.getElementById('app-version').textContent = 'v' + v;
+
+      window.electronAPI.onUpdateAvailable(({ version }) => {
+        const banner = document.getElementById('update-banner');
+        document.getElementById('update-text').textContent = `Update ${version} verfügbar`;
+        banner.classList.add('visible');
+        document.getElementById('update-btn').onclick = () => {
+          document.getElementById('update-btn').textContent = 'Lädt…';
+          document.getElementById('update-btn').disabled = true;
+          window.electronAPI.downloadUpdate();
+        };
+      });
+
+      window.electronAPI.onUpdateProgress(({ percent }) => {
+        document.getElementById('update-text').textContent = `Herunterladen… ${percent}%`;
+      });
+
+      window.electronAPI.onUpdateReady(() => {
+        document.getElementById('update-text').textContent = 'Update bereit — wird beim Neustart installiert';
+        const btn = document.getElementById('update-btn');
+        btn.textContent = 'Jetzt neu starten';
+        btn.disabled = false;
+        btn.onclick = () => window.electronAPI.installUpdate();
+      });
+    }
+  });
+</script>
+</body>
+</html>
